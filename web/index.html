@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Salto en Red · Online</title>
+  <style>
+    :root {
+      --bg: #0c1325;
+      --panel: #1a2742;
+      --card: #121d36;
+      --border: #2e4266;
+      --accent: #479f89;
+      --accent-hover: #56b9a0;
+      --cyan: #5ddaff;
+      --text: #e2ebfc;
+      --muted: #9eb3d6;
+      --danger: #ff8f7e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "DejaVu Sans", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #172549 0%, var(--bg) 70%);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .shell {
+      width: min(1020px, 100%);
+    }
+    .hidden { display: none !important; }
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(28px, 4vw, 42px);
+      letter-spacing: 0.5px;
+    }
+    .subtitle {
+      margin: 0 0 22px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    }
+    .panel h2 {
+      margin: 0 0 14px;
+      font-size: 16px;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .live-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #57cc9d;
+      box-shadow: 0 0 10px #57cc9d;
+      display: inline-block;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+      background: #0c1325;
+      color: var(--cyan);
+      font-size: 17px;
+      font-weight: 700;
+      outline: none;
+      margin-bottom: 12px;
+    }
+    input[type="text"]:focus { border-color: var(--cyan); }
+    input.code-input {
+      font-family: "DejaVu Sans Mono", ui-monospace, monospace;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      font-size: 22px;
+    }
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 13px 18px;
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+      background: var(--accent);
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.08s ease;
+    }
+    button:hover:not(:disabled) { background: var(--accent-hover); }
+    button:active:not(:disabled) { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-full { width: 100%; }
+    .btn-secondary {
+      background: #273b63;
+      font-size: 14px;
+      padding: 9px 14px;
+    }
+    .btn-secondary:hover:not(:disabled) { background: #334d7f; }
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 18px 0;
+    }
+    .room-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 210px;
+    }
+    .room-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .room-card:hover { border-color: var(--cyan); }
+    .room-title { font-weight: 700; font-size: 16px; }
+    .room-meta { font-size: 13px; color: var(--muted); margin-top: 3px; }
+    .empty {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+      padding: 20px 6px;
+    }
+    .status {
+      margin-top: 14px;
+      min-height: 22px;
+      font-size: 14px;
+      color: var(--cyan);
+    }
+    .status.error { color: var(--danger); }
+
+    /* Game View */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+    }
+    .room-pill {
+      font-family: "DejaVu Sans Mono", ui-monospace, monospace;
+      font-size: 15px;
+      color: var(--cyan);
+      font-weight: 700;
+    }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      background: #111931;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1000 / 640;
+      touch-action: none;
+    }
+    .touch-controls {
+      display: none;
+      margin-top: 12px;
+      justify-content: space-between;
+      gap: 12px;
+      user-select: none;
+    }
+    .touch-group { display: flex; gap: 10px; }
+    .touch-btn {
+      min-width: 72px;
+      height: 58px;
+      font-size: 20px;
+      background: #24375d;
+      border: 1px solid var(--border);
+    }
+    .touch-btn.active { background: var(--accent); }
+    @media (pointer: coarse) {
+      .touch-controls { display: flex; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- LOBBY -->
+    <section id="lobbyView">
+      <h1>SALTO EN RED</h1>
+      <p class="subtitle">Multijugador online en tiempo real · Compatible entre navegador y cliente Pygame (hasta 8 jugadores por sala)</p>
+      <div class="grid">
+        <div class="panel">
+          <h2>Crear o unirse</h2>
+          <label for="hostName">Tu nombre o equipo (opcional)</label>
+          <input id="hostName" type="text" maxlength="20" placeholder="Ej: Roger" />
+          <button id="createBtn" class="btn-full">Crear sala nueva</button>
+
+          <div class="divider"></div>
+
+          <label for="codeInput">Unirse por código de sala (6 caracteres)</label>
+          <input id="codeInput" class="code-input" type="text" maxlength="6" placeholder="K7P9QX" />
+          <button id="joinBtn" class="btn-full" disabled>Unirse a la sala</button>
+        </div>
+
+        <div class="panel">
+          <h2>
+            <span>Salas activas ahora (<span id="roomCount">0</span>)</span>
+            <span class="live-dot" title="Actualizando automáticamente"></span>
+          </h2>
+          <div id="roomList" class="room-list">
+            <div class="empty">Buscando salas online…</div>
+          </div>
+        </div>
+      </div>
+      <div id="lobbyStatus" class="status"></div>
+    </section>
+
+    <!-- GAME -->
+    <section id="gameView" class="hidden">
+      <div class="topbar">
+        <div id="roomBanner" class="room-pill">SALA: ------</div>
+        <div class="actions">
+          <button id="copyBtn" class="btn-secondary">Copiar enlace</button>
+          <button id="restartBtn" class="btn-secondary hidden">Jugar otra vez (R)</button>
+          <button id="leaveBtn" class="btn-secondary">Volver al menú (ESC)</button>
+        </div>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="canvas" width="1000" height="640"></canvas>
+      </div>
+      <div id="touchControls" class="touch-controls">
+        <div class="touch-group">
+          <button class="touch-btn" data-key="left">◀</button>
+          <button class="touch-btn" data-key="right">▶</button>
+        </div>
+        <div class="touch-group">
+          <button class="touch-btn" data-key="jump">SALTAR</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const COLORS = [
+      '#ff7162', '#5ddaff', '#76e898', '#ffd65c',
+      '#c092ff', '#ffa45b', '#ff82ce', '#78f0e0'
+    ];
+    const DEFAULT_WORLD = {
+      width: 1000, height: 640, player_w: 30, player_h: 40,
+      platforms: [
+        [0, 600, 360, 40], [440, 600, 560, 40],
+        [160, 490, 160, 20], [360, 405, 140, 20],
+        [120, 310, 130, 20], [560, 325, 150, 20],
+        [760, 240, 170, 20], [780, 455, 130, 20],
+      ],
+      coins: [
+        [210, 460], [420, 375], [180, 280], [625, 295],
+        [835, 210], [840, 425], [530, 570], [920, 570]
+      ],
+      goal: [895, 160, 28, 80],
+    };
+
+    const lobbyView = document.getElementById('lobbyView');
+    const gameView = document.getElementById('gameView');
+    const hostNameInput = document.getElementById('hostName');
+    const codeInput = document.getElementById('codeInput');
+    const createBtn = document.getElementById('createBtn');
+    const joinBtn = document.getElementById('joinBtn');
+    const roomListEl = document.getElementById('roomList');
+    const roomCountEl = document.getElementById('roomCount');
+    const lobbyStatus = document.getElementById('lobbyStatus');
+    const roomBanner = document.getElementById('roomBanner');
+    const copyBtn = document.getElementById('copyBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const leaveBtn = document.getElementById('leaveBtn');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    let ws = null;
+    let myId = null;
+    let roomCode = null;
+    let world = DEFAULT_WORLD;
+    let gameState = { players: [], coins: [0,1,2,3,4,5,6,7], winner: null, max_players: 8 };
+    let gameError = '';
+    let inputTimer = null;
+    let animId = null;
+    let pollTimer = null;
+
+    const held = { left: false, right: false, jump: false };
+
+    function colorOf(pid) { return COLORS[pid % COLORS.length]; }
+
+    function setLobbyStatus(msg, isError = false) {
+      lobbyStatus.textContent = msg;
+      lobbyStatus.classList.toggle('error', isError);
+    }
+
+    function wsUrl() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      return `${proto}//${location.host}/ws`;
+    }
+
+    function sanitizeCode(raw) {
+      return raw.toUpperCase().split('').filter(c => ALPHABET.includes(c)).join('').slice(0, 6);
+    }
+
+    codeInput.addEventListener('input', () => {
+      codeInput.value = sanitizeCode(codeInput.value);
+      joinBtn.disabled = codeInput.value.length !== 6;
+    });
+    codeInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && codeInput.value.length === 6) connect('join', codeInput.value);
+    });
+
+    createBtn.addEventListener('click', () => connect('create'));
+    joinBtn.addEventListener('click', () => connect('join', codeInput.value));
+    leaveBtn.addEventListener('click', returnToLobby);
+    restartBtn.addEventListener('click', sendRestart);
+
+    copyBtn.addEventListener('click', async () => {
+      if (!roomCode) return;
+      const share = `${location.origin}/?room=${roomCode}`;
+      try {
+        await navigator.clipboard.writeText(share);
+        copyBtn.textContent = '¡Enlace copiado!';
+        setTimeout(() => { copyBtn.textContent = 'Copiar enlace'; }, 1800);
+      } catch {
+        prompt('Copia este enlace para compartir la sala:', share);
+      }
+    });
+
+    async function refreshRooms() {
+      if (!lobbyView || lobbyView.classList.contains('hidden')) return;
+      try {
+        const res = await fetch('/api/rooms', { cache: 'no-store' });
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        const rooms = data.rooms || [];
+        roomCountEl.textContent = rooms.length;
+        if (!rooms.length) {
+          roomListEl.innerHTML = '<div class="empty">No hay salas activas todavía.<br>Crea una sala nueva y aparecerá aquí al instante para todos.</div>';
+          return;
+        }
+        roomListEl.innerHTML = '';
+        for (const r of rooms) {
+          const full = r.players >= r.max_players;
+          const card = document.createElement('div');
+          card.className = 'room-card';
+          const info = document.createElement('div');
+          const title = document.createElement('div');
+          title.className = 'room-title';
+          title.textContent = `SALA ${r.code} · ${r.host_name}`;
+          const meta = document.createElement('div');
+          meta.className = 'room-meta';
+          meta.textContent = `${r.players}/${r.max_players} jugadores`;
+          info.append(title, meta);
+          const btn = document.createElement('button');
+          btn.textContent = full ? 'Llena' : 'Entrar';
+          btn.disabled = full;
+          btn.addEventListener('click', () => connect('join', r.code));
+          card.append(info, btn);
+          roomListEl.append(card);
+        }
+      } catch {
+        roomListEl.innerHTML = '<div class="empty">Conectando con el servidor… (si Render estaba en reposo, espera unos segundos).</div>';
+      }
+    }
+
+    function connect(action, code = null) {
+      if (ws) { try { ws.close(); } catch {} }
+      setLobbyStatus('Conectando al servidor online…');
+      myId = null;
+      roomCode = code;
+      gameError = '';
+      gameState = { players: [], coins: [0,1,2,3,4,5,6,7], winner: null, max_players: 8 };
+
+      const socket = new WebSocket(wsUrl());
+      ws = socket;
+
+      socket.addEventListener('open', () => {
+        if (action === 'create') {
+          socket.send(JSON.stringify({
+            type: 'create',
+            host_name: hostNameInput.value.trim() || 'Web',
+          }));
+        } else {
+          socket.send(JSON.stringify({ type: 'join', code }));
+        }
+      });
+
+      socket.addEventListener('message', (ev) => {
+        let msg;
+        try { msg = JSON.parse(ev.data); } catch { return; }
+        if (msg.type === 'welcome') {
+          myId = msg.id;
+          roomCode = msg.code;
+          if (msg.world) world = msg.world;
+          enterGameView();
+        } else if (msg.type === 'state') {
+          gameState = msg;
+          updateBanner();
+          restartBtn.classList.toggle('hidden', msg.winner === null);
+        } else if (msg.type === 'error') {
+          if (gameView.classList.contains('hidden')) {
+            setLobbyStatus(msg.message || 'Error al entrar en la sala.', true);
+            socket.close();
+          } else {
+            gameError = msg.message || 'Error del servidor.';
+          }
+        }
+      });
+
+      socket.addEventListener('close', () => {
+        if (ws !== socket) return;
+        if (gameView.classList.contains('hidden')) {
+          if (!lobbyStatus.classList.contains('error')) {
+            setLobbyStatus('No se pudo conectar. Intenta de nuevo.', true);
+          }
+        } else {
+          gameError = gameError || 'Se perdió la conexión con el servidor.';
+        }
+      });
+    }
+
+    function updateBanner() {
+      const count = (gameState.players || []).length;
+      const max = gameState.max_players || 8;
+      roomBanner.textContent = `SALA: ${roomCode || '------'}  ·  ${count}/${max} jugadores`;
+    }
+
+    function enterGameView() {
+      setLobbyStatus('');
+      lobbyView.classList.add('hidden');
+      gameView.classList.remove('hidden');
+      restartBtn.classList.add('hidden');
+      updateBanner();
+      history.replaceState(null, '', `/?room=${roomCode}`);
+      if (inputTimer) clearInterval(inputTimer);
+      inputTimer = setInterval(sendInput, 1000 / 60);
+      if (!animId) animId = requestAnimationFrame(render);
+    }
+
+    function returnToLobby() {
+      if (inputTimer) { clearInterval(inputTimer); inputTimer = null; }
+      if (animId) { cancelAnimationFrame(animId); animId = null; }
+      const old = ws;
+      ws = null;
+      if (old) { try { old.close(); } catch {} }
+      held.left = held.right = held.jump = false;
+      gameView.classList.add('hidden');
+      lobbyView.classList.remove('hidden');
+      history.replaceState(null, '', '/');
+      refreshRooms();
+    }
+
+    function sendInput() {
+      if (!ws || ws.readyState !== WebSocket.OPEN || myId === null) return;
+      ws.send(JSON.stringify({ type: 'input', left: held.left, right: held.right, jump: held.jump }));
+    }
+
+    function sendRestart() {
+      if (!ws || ws.readyState !== WebSocket.OPEN || gameState.winner === null) return;
+      ws.send(JSON.stringify({ type: 'restart' }));
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (gameView.classList.contains('hidden')) return;
+      if (e.code === 'Escape') { returnToLobby(); return; }
+      if (e.code === 'KeyR' && gameState.winner !== null) { sendRestart(); return; }
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'Space'].includes(e.code)) e.preventDefault();
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') held.left = true;
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') held.right = true;
+      if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') held.jump = true;
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') held.left = false;
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') held.right = false;
+      if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') held.jump = false;
+    });
+
+    window.addEventListener('blur', () => {
+      held.left = held.right = held.jump = false;
+    });
+
+    for (const btn of document.querySelectorAll('.touch-btn')) {
+      const k = btn.dataset.key;
+      const on = (e) => { e.preventDefault(); held[k] = true; btn.classList.add('active'); };
+      const off = (e) => { e.preventDefault(); held[k] = false; btn.classList.remove('active'); };
+      btn.addEventListener('pointerdown', on);
+      btn.addEventListener('pointerup', off);
+      btn.addEventListener('pointercancel', off);
+      btn.addEventListener('pointerleave', off);
+    }
+
+    function drawRoundRect(x, y, w, h, r, fill) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+
+    function render(now) {
+      const W = world.width, H = world.height;
+      ctx.fillStyle = '#111931';
+      ctx.fillRect(0, 0, W, H);
+
+      // Estrellas
+      ctx.fillStyle = '#39496b';
+      for (let i = 0; i < 35; i++) {
+        const sx = (i * 137 + 43) % W;
+        const sy = (i * 61 + 105) % 460;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Luna
+      ctx.fillStyle = '#f5dd9f';
+      ctx.beginPath();
+      ctx.arc(890, 120, 35, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Montañas
+      ctx.fillStyle = '#1a2742';
+      for (const [mx, top] of [[-100, 300], [180, 350], [480, 280], [750, 330]]) {
+        ctx.beginPath();
+        ctx.moveTo(mx, 600);
+        ctx.lineTo(mx + 180, top);
+        ctx.lineTo(mx + 360, 600);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Plataformas
+      for (const [x, y, w, h] of world.platforms) {
+        drawRoundRect(x, y, w, h, 5, '#304157');
+        drawRoundRect(x, y, w, 5, 2, '#57cc9d');
+      }
+
+      // Monedas
+      const t = now / 1000;
+      for (const idx of (gameState.coins || [])) {
+        const coin = world.coins[idx];
+        if (!coin) continue;
+        const cx = coin[0];
+        const cy = coin[1] + Math.sin(t * 3 + idx) * 3;
+        ctx.fillStyle = '#fcc54a';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffea9e';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx - 2, cy - 2, 5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Bandera meta
+      const [gx, gy, , gh] = world.goal;
+      ctx.strokeStyle = '#e4eefa';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(gx + 4, gy);
+      ctx.lineTo(gx + 4, gy + gh);
+      ctx.stroke();
+      ctx.fillStyle = '#988bff';
+      ctx.beginPath();
+      ctx.moveTo(gx + 6, gy);
+      ctx.lineTo(gx + 52, gy + 14);
+      ctx.lineTo(gx + 6, gy + 29);
+      ctx.closePath();
+      ctx.fill();
+
+      // Jugadores
+      const players = gameState.players || [];
+      for (const p of players) {
+        const x = Math.round(p.x);
+        const y = Math.round(p.y);
+        const color = colorOf(p.id);
+        drawRoundRect(x, y, world.player_w, world.player_h, 8, color);
+        drawRoundRect(x + 5, y + 10, 20, 12, 4, '#212a3f');
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(x + 19, y + 15, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = color;
+        ctx.font = 'bold 13px "DejaVu Sans", sans-serif';
+        ctx.fillText(p.id === myId ? 'TÚ' : `J${p.id + 1}`, x, y - 8);
+      }
+
+      // Barra superior
+      ctx.fillStyle = '#0c1325';
+      ctx.fillRect(0, 0, W, 86);
+      ctx.fillStyle = '#e0ebfc';
+      ctx.font = 'bold 32px "DejaVu Sans", sans-serif';
+      ctx.fillText('SALTO EN RED', 24, 44);
+      ctx.font = '13px "DejaVu Sans", sans-serif';
+      ctx.fillText('Llega primero a la bandera · recoge monedas en el camino', 25, 69);
+
+      if (players.length <= 2) {
+        ctx.font = '17px "DejaVu Sans", sans-serif';
+        players.forEach((p, idx) => {
+          ctx.fillStyle = colorOf(p.id);
+          const tag = p.id === myId ? `J${p.id + 1} (TÚ)` : `J${p.id + 1}`;
+          ctx.fillText(`${tag}   ${p.score} monedas   ${p.deaths} caídas`, 510, 32 + idx * 32);
+        });
+      } else {
+        ctx.font = '13px "DejaVu Sans", sans-serif';
+        players.slice(0, 8).forEach((p, idx) => {
+          const col = idx % 4, row = Math.floor(idx / 4);
+          const sx = 420 + col * 142;
+          const sy = 16 + row * 36;
+          const color = colorOf(p.id);
+          drawRoundRect(sx, sy + 2, 10, 10, 3, color);
+          ctx.fillStyle = color;
+          const tag = p.id === myId ? 'TÚ' : `J${p.id + 1}`;
+          ctx.fillText(`${tag} ${p.score}m ${p.deaths}c`, sx + 16, sy + 12);
+        });
+      }
+
+      // Barra inferior
+      ctx.fillStyle = '#0c1325';
+      ctx.fillRect(0, 614, W, 26);
+      ctx.fillStyle = '#e0ebfc';
+      ctx.font = '13px "DejaVu Sans", sans-serif';
+      ctx.fillText('A / D o ← / → mover     ESPACIO saltar     R reiniciar al ganar     ESC salir', 24, 631);
+
+      if (players.length === 1 && !gameError) {
+        ctx.fillStyle = '#e0ebfc';
+        ctx.font = '17px "DejaVu Sans", sans-serif';
+        ctx.fillText('Puedes practicar. Comparte el código o enlace para que entren más jugadores…', 175, 118);
+      }
+
+      // Overlay de victoria o error
+      if (gameState.winner !== null || gameError) {
+        ctx.fillStyle = 'rgba(8, 13, 26, 0.82)';
+        ctx.fillRect(0, 0, W, H);
+        if (gameError) {
+          ctx.fillStyle = '#e0ebfc';
+          ctx.font = 'bold 34px "DejaVu Sans", sans-serif';
+          ctx.fillText('Sin conexión', 70, 285);
+          ctx.font = '18px "DejaVu Sans", sans-serif';
+          ctx.fillText(gameError, 70, 330);
+          ctx.fillText('Pulsa ESC para volver al menú.', 70, 375);
+        } else {
+          const w = gameState.winner;
+          ctx.fillStyle = colorOf(w);
+          ctx.font = 'bold 36px "DejaVu Sans", sans-serif';
+          const suffix = w === myId ? ' (¡TÚ!)' : '';
+          ctx.fillText(`¡Jugador ${w + 1} ganó!${suffix}`, 270, 290);
+          ctx.fillStyle = '#e0ebfc';
+          ctx.font = '19px "DejaVu Sans", sans-serif';
+          ctx.fillText('Pulsa R para jugar otra vez', 355, 340);
+        }
+      }
+
+      animId = requestAnimationFrame(render);
+    }
+
+    // Inicio: refrescar salas y soportar ?room=CODIGO
+    refreshRooms();
+    pollTimer = setInterval(refreshRooms, 2200);
+    const params = new URLSearchParams(location.search);
+    const autoRoom = sanitizeCode(params.get('room') || '');
+    if (autoRoom.length === 6) {
+      codeInput.value = autoRoom;
+      joinBtn.disabled = false;
+      connect('join', autoRoom);
+    }
+  </script>
+</body>
+</html>

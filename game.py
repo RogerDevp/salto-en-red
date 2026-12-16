@@ -1,4 +1,4 @@
-"""Cliente Pygame. El hilo receptor entrega estados mediante una cola segura."""
+"""Cliente Pygame (LAN TCP y Online WebSocket). El hilo receptor entrega estados mediante una cola segura."""
 import argparse
 import math
 import queue
@@ -72,10 +72,10 @@ class Client:
         self.sock.close()
 
 
-def run(host, port, code=None, lan_ip=None):
+def run(host=None, port=5000, code=None, lan_ip=None, online_url=None, online_action='join', host_name=None):
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
-    pygame.display.set_caption('Salto en Red | Pygame + threads')
+    pygame.display.set_caption('Salto en Red | Online' if online_url else 'Salto en Red | Pygame + threads')
     clock = pygame.time.Clock()
     font = pygame.font.SysFont('DejaVu Sans', 17)
     big = pygame.font.SysFont('DejaVu Sans', 34, bold=True)
@@ -87,8 +87,12 @@ def run(host, port, code=None, lan_ip=None):
     client = None
     error = ''
     try:
-        client = Client(host, port, code)
-    except OSError as exc:
+        if online_url:
+            from online_client import WebSocketClient
+            client = WebSocketClient(online_url, action=online_action, code=code, host_name=host_name)
+        else:
+            client = Client(host, port, code)
+    except (OSError, ValueError) as exc:
         error = f'No se pudo conectar: {exc}'
     pid = None
     state = dict(players=[], coins=list(range(len(COINS))), winner=None, max_players=DEFAULT_MAX_PLAYERS)
@@ -114,13 +118,15 @@ def run(host, port, code=None, lan_ip=None):
                         break
                     if msg.get('type') == 'welcome':
                         pid = msg['id']
+                        if msg.get('code'):
+                            code = msg['code']
                     elif msg.get('type') == 'state':
                         state = msg
                     elif msg.get('type') == 'error':
                         error = msg['message']
                     elif msg.get('type') == 'disconnected':
                         connected = False
-                        error = error or 'Se perdió la conexión. Cierra y vuelve a abrir el cliente.'
+                        error = error or 'Se perdió la conexión. Pulsa ESC para volver al menú.'
             send_elapsed += dt
             if connected and pid is not None and send_elapsed >= 1 / 60:
                 keys = pygame.key.get_pressed()
@@ -183,14 +189,20 @@ def run(host, port, code=None, lan_ip=None):
             label('A / D o ← / →  mover     ESPACIO saltar     R reiniciar al ganar     ESC salir', (24, 619), style=small)
 
             max_players = state.get('max_players', DEFAULT_MAX_PLAYERS)
-            if code:
-                room_info = f'SALA: {code}   ·   {len(players)}/{max_players} jugadores'
+            if code or online_url:
+                prefix = 'ONLINE · ' if online_url else ''
+                room_info = f'{prefix}SALA: {code or "..."}   ·   {len(players)}/{max_players} jugadores'
                 if lan_ip and not lan_ip.startswith('127.'):
                     room_info += f'   ·   {lan_ip}:{port}'
                 room_info += '   ·   ESC menú'
                 label(room_info, (24, 94), COLORS[1], small)
             if len(players) == 1 and connected:
-                label('Puedes practicar. Esperando a otras computadoras en la red…', (250, 118))
+                wait_msg = (
+                    'Puedes practicar. Comparte el código o la URL para que entren más jugadores…'
+                    if online_url
+                    else 'Puedes practicar. Esperando a otras computadoras en la red…'
+                )
+                label(wait_msg, (190 if online_url else 250, 118))
 
             if state['winner'] is not None or error:
                 shade = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
@@ -215,12 +227,16 @@ def run(host, port, code=None, lan_ip=None):
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description='Salto en Red: cliente Pygame')
-    parser.add_argument('--host', default=None, help='Conexión directa opcional a una IP')
+    parser = argparse.ArgumentParser(description='Salto en Red: cliente Pygame (LAN y Online)')
+    parser.add_argument('--host', default=None, help='Conexión directa opcional a una IP LAN')
     parser.add_argument('--port', type=int, default=5000)
-    parser.add_argument('--code', default=None, help='Código de sala opcional para conexión directa')
+    parser.add_argument('--code', default=None, help='Código de sala opcional')
+    parser.add_argument('--online', default=None, help='URL de servidor online (ej: https://salto-en-red.onrender.com)')
     args = parser.parse_args()
-    if args.host:
+    if args.online:
+        action = 'join' if args.code else 'create'
+        run(online_url=args.online, online_action=action, code=args.code)
+    elif args.host:
         run(args.host, args.port, args.code)
     else:
         from lobby import choose_room
@@ -229,6 +245,14 @@ if __name__ == '__main__':
             if session is None:
                 break
             try:
-                run(session.host, session.port, session.code, session.lan_ip)
+                if getattr(session, 'mode', None) == 'online':
+                    run(
+                        online_url=session.server_url,
+                        online_action=session.action,
+                        code=session.code,
+                        host_name=session.host_name,
+                    )
+                else:
+                    run(session.host, session.port, session.code, session.lan_ip)
             finally:
                 session.close()
